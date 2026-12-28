@@ -4591,7 +4591,7 @@ const Engine={
   if(swap)this.log(S,p.name+" traded places with a frog that was still at home.");
   if(B.cor[to]===g&&B.cor[from]!==g)this.log(S,p.name+" has "+this.landed(S,p)+" of "+p.b.length+" frogs across.");
   if(gold){S.gold=-1;this.log(S,p.name+" landed on the golden pad.")}
-  if(won){S.phase="over";S.bonus=false;S.winner=p.pid;S.winName=p.name;S.winCol=p.col;this.log(S,p.name+" got every frog across and won!");return}
+  if(won){S.phase="over";S.bonus=false;S.winner=p.pid;S.winBot=!!p.bot;S.winName=p.name;S.winCol=p.col;this.log(S,p.name+" got every frog across and won!");return}
   if(again&&this.any(S,p)){S.bonus=true;return}
   this.next(S)},
  next(S){S.bonus=false;S.turns++;
@@ -4963,7 +4963,7 @@ function roomWin(g, id, name, me) {
   } catch (e) {}
 }
 // a person's win goes to the fun room once, as the race ends. Later a friend can take over a robot that had won, and that is no win.
-function sendWin(old,v){if(!old||v.phase!=="over"||old.phase==="over"&&old.gid===v.gid)return;const w=v.players.find(p=>p.pid===v.winner);if(w&&!w.bot)roomWin("frogs",v.code+(v.key||"")+"-"+v.gid,v.winName,w.pid===ME)}
+function sendWin(old,v){if(!old||v.phase!=="over"||old.phase==="over"&&old.gid===v.gid)return;const w=v.players.find(p=>p.pid===v.winner);if(w&&!w.bot&&!v.winBot)roomWin("frogs",v.code+(v.key||"")+"-"+v.gid,v.winName,w.pid===ME)}
 function setV(v){const old=V;V=v;sendWin(old,v);sentAt=0;hint=null;if(!bots){LS.s("in",{code:v.code,host:isHost()});tabLive(v.code)}
  const m=v.players.find(p=>p.pid===ME);
  if(!old){resetShow();emoSeen=v.emo?v.emo.id:0;snap(v);if(m&&!bots&&m.name!==name&&v.phase==="lobby")toast(name+" is already taken, so you are "+m.name+". Tap Change to pick another.");if(m&&v.log.some(l=>l.startsWith(m.name+" took over"))&&v.phase==="play")toast("You're in! You have the "+TEAMS[m.col][0].toLowerCase()+" frogs.")}

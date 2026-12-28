@@ -4951,7 +4951,20 @@ function say(t,k,ms=1700){fxBox.querySelectorAll(".say").forEach(e=>e.parentNode
 let seen=0,line=[],running=false,cur=null,emoSeen=0,stuck=0,sel=null,hint=null,past=null;
 function resetShow(){seen=0;line=[];cur=null;sel=hint=past=null;emoSeen=0;Stage.clear()}
 function snap(v){seen=v.evId;line=[];Stage.sync(v,ME,true);Stage.gold(v.gold)}
-function setV(v){const old=V;V=v;sentAt=0;hint=null;if(!bots){LS.s("in",{code:v.code,host:isHost()});tabLive(v.code)}
+// For the games: call this once when a game ends and a person (not a robot) has won. The fun room reads it for its trophies and hall of fame.
+// g: the game's key in the room, id: the room code and game number, name: the winner's name, me: did this device's player win?
+// It stays in this browser. A game at another web address, or in its own app, can't reach the room.
+function roomWin(g, id, name, me) {
+  try {
+    const k = "funroom.wins", l = JSON.parse(localStorage.getItem(k) || "[]");
+    if (l.some(w => w.g === g && w.id === id)) return;
+    l.push({ g, id, n: String(name).slice(0, 14), me: !!me, t: Date.now() });
+    localStorage.setItem(k, JSON.stringify(l.slice(-400)));
+  } catch (e) {}
+}
+// a person's win goes to the fun room once, as the race ends. Later a friend can take over a robot that had won, and that is no win.
+function sendWin(old,v){if(!old||v.phase!=="over"||old.phase==="over"&&old.gid===v.gid)return;const w=v.players.find(p=>p.pid===v.winner);if(w&&!w.bot)roomWin("frogs",v.code+(v.key||"")+"-"+v.gid,v.winName,w.pid===ME)}
+function setV(v){const old=V;V=v;sendWin(old,v);sentAt=0;hint=null;if(!bots){LS.s("in",{code:v.code,host:isHost()});tabLive(v.code)}
  const m=v.players.find(p=>p.pid===ME);
  if(!old){resetShow();emoSeen=v.emo?v.emo.id:0;snap(v);if(m&&!bots&&m.name!==name&&v.phase==="lobby")toast(name+" is already taken, so you are "+m.name+". Tap Change to pick another.");if(m&&v.log.some(l=>l.startsWith(m.name+" took over"))&&v.phase==="play")toast("You're in! You have the "+TEAMS[m.col][0].toLowerCase()+" frogs.")}
  else{if(old.phase!==v.phase||old.gid!==v.gid)close();if(old.gid!==v.gid||v.phase==="lobby"){line=[];sel=null;past=null;seen=old.gid!==v.gid&&v.evs.length?v.evs[0].id-1:v.evId;if(old.gid!==v.gid){Stage.clear();Stage.sync(v,ME,true);if(!v.evs.length)Stage.gold(v.gold)}}else{for(const p of v.players){const o=!p.bot&&old.players.find(o=>o.bot&&o.col===p.col);if(o&&!old.players.some(q=>q.pid===p.pid)&&!v.players.some(q=>q.pid===o.pid))toast(p.name+" takes over from "+o.name)}Stage.sync(v,ME,false)}
@@ -5032,7 +5045,7 @@ function names(){const t=taken_(),m=myName();show(`<h2>Choose your frog name</h2
 function setName(n){const lob=V&&V.phase==="lobby";name=n;LS.s("name",n);Sound.pop();if(lob)act({t:"name",n});else{const c=$("#cd")?.value;was="";home();if(c)$("#cd").value=c}}
 function shuffle(){const f=NAMES.filter(n=>n!==myName()&&!taken_().includes(n));setName(f[Engine.rnd(f.length)])}
 function menu(){show(`<h2>${esc(GAME)}</h2>${bots?"":`<p>Game code <b>${esc(V.code)}</b></p>`}<div class="stack"><button class="soft" data-a="sound">Sound: ${Sound.on?"on":"off"}</button><button class="soft" data-a="rules">How to play</button><button class="soft" data-a="log">What happened so far</button><button class="soft" data-a="quit">Leave the game</button><button class="go" data-a="close">Back to the pond</button></div>`)}
-function solo(){close();LS.s("name",name);code="ROBOT";bots=true;S=Engine.create(code);S.host=ME;Engine.option(S,opts());Engine.join(S,ME,name,PUB);Engine.color(S,ME,LS.g("col")||0);Engine.fill(S,fams());startAt=Date.now();V=null;Engine.start(S);push()}
+function solo(){close();LS.s("name",name);code="ROBOT";bots=true;S=Engine.create(code);S.key=Date.now().toString(36);/* robot games all share one code */S.host=ME;Engine.option(S,opts());Engine.join(S,ME,name,PUB);Engine.color(S,ME,LS.g("col")||0);Engine.fill(S,fams());startAt=Date.now();V=null;Engine.start(S);push()}
 document.addEventListener("click",e=>{
  if(e.target===Stage.cv){const r=Stage.cv.getBoundingClientRect(),o=myTurn()?Stage.pick(e.clientX-r.left,e.clientY-r.top):null;if(o)tap(o);else if(sel!=null){sel=null;aim();draw()}return}
  const b=e.target.closest("button");if(!b||b.disabled)return;const d=b.dataset;
